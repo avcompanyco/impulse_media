@@ -73,6 +73,12 @@ const logout = () => {
             <img src="/images/logo.png" alt="Logo" class="logo-icon">
         </div>
         <div class="side-menu-content">
+            <Link href="/" class="menu-item" :class="{ active: $page.url === '/' }">
+            <div class="menu-profile-icon" style="display: flex; align-items: center; justify-content: center; font-size: 18px;">
+                <i class="fa-solid fa-tv" style="color: #e8445a;"></i>
+            </div>
+            <span>Live TV (24/7)</span>
+            </Link>
             <Link v-if="$page.props.auth.user.is_creator" :href="MovieChannelController()" class="menu-item">
             <img :src="$page.props.auth.user.image_url" alt="My Channel" class="menu-profile-icon">
             <span>My Channel</span>

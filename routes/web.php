@@ -2,9 +2,8 @@
 
 use Illuminate\Support\Facades\Route;
 
-// Public reels/shorts landing page — accessible without login
-// (authenticated users are redirected to their dashboard inside the controller)
-Route::get('/', \App\Http\Controllers\Short\PublicShortController::class)
+// Public Hero Live TV landing page — 24/7 FAST Channels (accessible without login)
+Route::get('/', [\App\Http\Controllers\Channel\LiveTvController::class, 'landing'])
     ->name('home');
 
 // Public API: random shorts feed (no auth required)
@@ -41,3 +40,5 @@ Route::post('/ad/impression', \App\Http\Controllers\AdCampaign\TrackImpressionCo
 require __DIR__.'/settings.php';
 require __DIR__.'/auth.php';
 require __DIR__.'/caeher.php';
+require __DIR__.'/fast_channels.php';
+require __DIR__.'/adsense_public.php';

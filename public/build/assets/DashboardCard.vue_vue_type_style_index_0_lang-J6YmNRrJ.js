@@ -1,0 +1,1 @@
+import{d as t,b as o,e as r,h as a,t as s}from"./app-qXoZzALv.js";const n={class:"stat-card"},l={class:"stat-value"},i=t({__name:"DashboardCard",props:{title:{},value:{}},setup(c){return(e,p)=>(r(),o("div",n,[a("h3",null,s(e.title),1),a("p",l,s(e.value),1)]))}});export{i as _};

@@ -122,6 +122,14 @@ watch(() => usePage().props, (newVal: any) => {
                                 </a>
                             </li>
                             <li>
+                                <Link href="/admin/channels/schedule" class="nav-link" :class="{ 'active': $page.url.includes('/admin/channels') }">
+                                <svg class="nav-icon-svg" viewBox="0 0 24 24">
+                                    <path d="M21 3H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h5v2h8v-2h5c1.1 0 1.99-.9 1.99-2L23 5c0-1.1-.9-2-2-2zm0 14H3V5h18v12z" />
+                                </svg>
+                                24/7 Live Channels
+                                </Link>
+                            </li>
+                            <li>
                                 <a href="/admin/payouts" class="nav-link" :class="{ 'active': $page.url.includes('/payouts') || $page.url.includes('/settings') }">
                                 <svg class="nav-icon-svg" viewBox="0 0 24 24">
                                     <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1.88 12.12c-.52-.2-1.09-.37-1.76-.48V11.2c.48.1.92.27 1.25.5l.34.25 1.04-.97-.33-.28c-.53-.45-1.32-.78-2.3-.87V8h-1.5v1.85c-.96.08-1.74.43-2.26.89l-.29.27 1.02.99.28-.24c.31-.28.72-.48 1.25-.57v2.33c-.71.13-1.35.32-1.89.56l-.38.17.41 1.25c.53-.2 1.13-.37 1.86-.48V16h1.5v-1.87c1 .08 1.76-.23 2.22-.64l.28-.26-1.01-1.02-.32.27c-.24.21-.59.39-1.17.49V11c.71-.13 1.34-.32 1.87-.56l.36-.16-.4-1.25z"/>

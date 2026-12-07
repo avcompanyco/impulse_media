@@ -45,36 +45,38 @@ class RevenueController extends Controller
     private function getDailyRevenue(int $year): array
     {
         $month = (int) request()->query('month', now()->month);
-        
-        $paymentData = Payment::where('status', PaymentStatus::COMPLETED)
-            ->whereYear('paid_at', $year)
-            ->whereMonth('paid_at', $month)
-            ->select(
-                DB::raw('DAY(paid_at) as day'),
-                DB::raw('SUM(amount) as revenue')
-            )
-            ->groupBy('day')
-            ->get();
+        $start = Carbon::create($year, $month, 1)->startOfMonth();
+        $end = $start->copy()->endOfMonth();
 
-        $purchaseData = Purchase::where('status', 'completed')
-            ->whereYear('created_at', $year)
-            ->whereMonth('created_at', $month)
-            ->select(
-                DB::raw('DAY(created_at) as day'),
-                DB::raw('SUM(amount) as revenue')
-            )
-            ->groupBy('day')
-            ->get();
+        $payments = Payment::where('status', PaymentStatus::COMPLETED)
+            ->whereBetween('paid_at', [$start, $end])
+            ->get(['paid_at', 'amount']);
 
-        $daysInMonth = Carbon::create($year, $month)->daysInMonth;
+        $purchases = Purchase::where('status', 'completed')
+            ->whereBetween('created_at', [$start, $end])
+            ->get(['created_at', 'amount']);
+
+        $byDay = [];
+        foreach ($payments as $p) {
+            if ($p->paid_at) {
+                $d = (int) Carbon::parse($p->paid_at)->day;
+                $byDay[$d] = ($byDay[$d] ?? 0.0) + (float) $p->amount;
+            }
+        }
+        foreach ($purchases as $pur) {
+            if ($pur->created_at) {
+                $d = (int) Carbon::parse($pur->created_at)->day;
+                $byDay[$d] = ($byDay[$d] ?? 0.0) + (float) $pur->amount;
+            }
+        }
+
+        $daysInMonth = $start->daysInMonth;
         $result = [];
 
         for ($day = 1; $day <= $daysInMonth; $day++) {
-            $pRev = (float) ($paymentData->firstWhere('day', $day)?->revenue ?? 0);
-            $purRev = (float) ($purchaseData->firstWhere('day', $day)?->revenue ?? 0);
             $result[] = [
                 'day' => $day,
-                'revenue' => $pRev + $purRev
+                'revenue' => round($byDay[$day] ?? 0.0, 2),
             ];
         }
 
@@ -83,23 +85,30 @@ class RevenueController extends Controller
 
     private function getMonthlyRevenue(int $year): array
     {
-        $paymentData = Payment::where('status', PaymentStatus::COMPLETED)
-            ->whereYear('paid_at', $year)
-            ->select(
-                DB::raw('MONTH(paid_at) as month'),
-                DB::raw('SUM(amount) as revenue')
-            )
-            ->groupBy('month')
-            ->get();
+        $start = Carbon::create($year, 1, 1)->startOfYear();
+        $end = $start->copy()->endOfYear();
 
-        $purchaseData = Purchase::where('status', 'completed')
-            ->whereYear('created_at', $year)
-            ->select(
-                DB::raw('MONTH(created_at) as month'),
-                DB::raw('SUM(amount) as revenue')
-            )
-            ->groupBy('month')
-            ->get();
+        $payments = Payment::where('status', PaymentStatus::COMPLETED)
+            ->whereBetween('paid_at', [$start, $end])
+            ->get(['paid_at', 'amount']);
+
+        $purchases = Purchase::where('status', 'completed')
+            ->whereBetween('created_at', [$start, $end])
+            ->get(['created_at', 'amount']);
+
+        $byMonth = [];
+        foreach ($payments as $p) {
+            if ($p->paid_at) {
+                $m = (int) Carbon::parse($p->paid_at)->month;
+                $byMonth[$m] = ($byMonth[$m] ?? 0.0) + (float) $p->amount;
+            }
+        }
+        foreach ($purchases as $pur) {
+            if ($pur->created_at) {
+                $m = (int) Carbon::parse($pur->created_at)->month;
+                $byMonth[$m] = ($byMonth[$m] ?? 0.0) + (float) $pur->amount;
+            }
+        }
 
         $months = [
             1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr',
@@ -110,11 +119,9 @@ class RevenueController extends Controller
         $result = [];
 
         foreach ($months as $monthNum => $monthName) {
-            $pRev = (float) ($paymentData->firstWhere('month', $monthNum)?->revenue ?? 0);
-            $purRev = (float) ($purchaseData->firstWhere('month', $monthNum)?->revenue ?? 0);
             $result[] = [
                 'month' => $monthName,
-                'revenue' => $pRev + $purRev
+                'revenue' => round($byMonth[$monthNum] ?? 0.0, 2),
             ];
         }
 
@@ -123,31 +130,33 @@ class RevenueController extends Controller
 
     private function getAnnualRevenue(): array
     {
-        $paymentData = Payment::where('status', PaymentStatus::COMPLETED)
-            ->select(
-                DB::raw('YEAR(paid_at) as year'),
-                DB::raw('SUM(amount) as revenue')
-            )
-            ->groupBy('year')
-            ->get();
+        $payments = Payment::where('status', PaymentStatus::COMPLETED)
+            ->get(['paid_at', 'amount']);
 
-        $purchaseData = Purchase::where('status', 'completed')
-            ->select(
-                DB::raw('YEAR(created_at) as year'),
-                DB::raw('SUM(amount) as revenue')
-            )
-            ->groupBy('year')
-            ->get();
+        $purchases = Purchase::where('status', 'completed')
+            ->get(['created_at', 'amount']);
 
-        $allYears = $paymentData->pluck('year')->merge($purchaseData->pluck('year'))->unique()->sort()->values();
+        $byYear = [];
+        foreach ($payments as $p) {
+            if ($p->paid_at) {
+                $y = (int) Carbon::parse($p->paid_at)->year;
+                $byYear[$y] = ($byYear[$y] ?? 0.0) + (float) $p->amount;
+            }
+        }
+        foreach ($purchases as $pur) {
+            if ($pur->created_at) {
+                $y = (int) Carbon::parse($pur->created_at)->year;
+                $byYear[$y] = ($byYear[$y] ?? 0.0) + (float) $pur->amount;
+            }
+        }
+
+        ksort($byYear);
 
         $result = [];
-        foreach ($allYears as $yr) {
-            $pRev = (float) ($paymentData->firstWhere('year', $yr)?->revenue ?? 0);
-            $purRev = (float) ($purchaseData->firstWhere('year', $yr)?->revenue ?? 0);
+        foreach ($byYear as $yr => $rev) {
             $result[] = [
                 'year' => $yr,
-                'revenue' => $pRev + $purRev
+                'revenue' => round($rev, 2),
             ];
         }
 

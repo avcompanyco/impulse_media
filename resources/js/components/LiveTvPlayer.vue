@@ -376,6 +376,15 @@ async function setupContentPlayback() {
     video.load();
 }
 
+function getLoopSafeTargetOffset(video: HTMLVideoElement, rawOffset: number): number {
+    const safeOffset = Math.max(0, rawOffset);
+    if (Number.isFinite(video.duration) && video.duration > 2) {
+        const modded = safeOffset % video.duration;
+        return Math.min(modded, Math.max(0, video.duration - 0.5));
+    }
+    return safeOffset;
+}
+
 function seekToMasterOffset() {
     const video = videoRef.value;
     if (!video) return;
@@ -384,10 +393,7 @@ function seekToMasterOffset() {
     expectedOffsetSeconds.value = offset;
 
     if (offset > 0) {
-        let target = offset;
-        if (Number.isFinite(video.duration) && video.duration > 1) {
-            target = Math.min(offset, Math.max(0, video.duration - 1));
-        }
+        const target = getLoopSafeTargetOffset(video, offset);
         isProgrammaticSeek = true;
         try {
             video.currentTime = target;
@@ -398,6 +404,23 @@ function seekToMasterOffset() {
             isProgrammaticSeek = false;
         }, 350);
     }
+}
+
+function onContentVideoEnded() {
+    const video = videoRef.value;
+    if (!video || isAdPodMode.value || remainingSeconds.value <= 1) return;
+
+    // Loop shorter assets seamlessly within the active 10-minute broadcast block
+    isProgrammaticSeek = true;
+    try {
+        video.currentTime = 0;
+    } catch {
+        // Ignore seek failure
+    }
+    attemptAutoplay(video);
+    setTimeout(() => {
+        isProgrammaticSeek = false;
+    }, 350);
 }
 
 function attemptAutoplay(video: HTMLVideoElement) {
@@ -429,14 +452,10 @@ function onVideoSeeking() {
     if (!video) return;
 
     // Lock forward-seeking (and arbitrary scrubbing) during live broadcast
-    const maxAllowed = expectedOffsetSeconds.value + 3;
-    if (video.currentTime > maxAllowed || Math.abs(video.currentTime - expectedOffsetSeconds.value) > 6) {
+    const liveTarget = getLoopSafeTargetOffset(video, expectedOffsetSeconds.value);
+    if (video.currentTime > liveTarget + 3 || Math.abs(video.currentTime - liveTarget) > 6) {
         isProgrammaticSeek = true;
-        const target =
-            Number.isFinite(video.duration) && video.duration > 1
-                ? Math.min(expectedOffsetSeconds.value, Math.max(0, video.duration - 1))
-                : expectedOffsetSeconds.value;
-        video.currentTime = target;
+        video.currentTime = liveTarget;
         showSeekLockNotice();
         setTimeout(() => {
             isProgrammaticSeek = false;
@@ -629,6 +648,11 @@ function playNextInternalAd() {
         nextTick(() => {
             const adVid = adVideoRef.value;
             if (!adVid) return;
+            try {
+                adVid.currentTime = 0;
+            } catch {
+                // Ignore if metadata not loaded yet
+            }
             adVid.muted = isMuted.value;
             adVid.volume = volume.value;
             adVid.play().catch(() => {
@@ -742,11 +766,11 @@ function startMasterClockTimer() {
             hasRequestedResync = true;
             emit('request-resync');
 
-            // Safety retry if parent resync fails transiently
+            // Safety retry if parent resync hits boundary skew
             if (resyncCooldownTimer) clearTimeout(resyncCooldownTimer);
             resyncCooldownTimer = setTimeout(() => {
                 hasRequestedResync = false;
-            }, 5000);
+            }, 1500);
         }
     }, 1000);
 }
@@ -862,6 +886,7 @@ onUnmounted(() => {
             preload="auto"
             @loadedmetadata="onLoadedMetadata"
             @seeking="onVideoSeeking"
+            @ended="onContentVideoEnded"
             @waiting="onVideoWaiting"
             @canplay="onVideoCanPlay"
             @play="onVideoPlay"

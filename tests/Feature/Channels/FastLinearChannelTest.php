@@ -456,14 +456,60 @@ class FastLinearChannelTest extends TestCase
         $this->assertDatabaseMissing('channel_schedules', ['id' => $slot->id]);
         $this->assertSame(0, ChannelAdPod::query()->where('channel_schedule_id', $slot->id)->count());
 
-        // Admin triggers smart shuffle
+        // Admin triggers smart shuffle (full regenerate)
         $this->actingAs($admin)
             ->post(route('admin.channels.smart-shuffle', $channel), [
                 'date' => '2026-12-06',
                 'days' => 2,
+                'only_empty' => false,
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('type', 'success');
+
+        $this->assertSame(48, ChannelSchedule::query()->where('channel_id', $channel->id)->count());
+
+        // Delete one hour and test only_empty = true preserves manual custom_title while filling gap
+        $manualSlot = ChannelSchedule::query()
+            ->where('channel_id', $channel->id)
+            ->whereDate('date', '2026-12-06')
+            ->where('start_time', '20:00:00')
+            ->firstOrFail();
+        $manualSlot->update(['custom_title' => 'Pinned Special Premiere']);
+
+        $emptySlot = ChannelSchedule::query()
+            ->where('channel_id', $channel->id)
+            ->whereDate('date', '2026-12-06')
+            ->where('start_time', '21:00:00')
+            ->firstOrFail();
+        $emptySlot->delete();
+
+        $this->actingAs($admin)
+            ->post(route('admin.channels.smart-shuffle', $channel), [
+                'date' => '2026-12-06',
+                'days' => 1,
+                'only_empty' => true,
             ])
             ->assertRedirect();
 
-        $this->assertSame(48, ChannelSchedule::query()->where('channel_id', $channel->id)->count());
+        $this->assertSame(
+            'Pinned Special Premiere',
+            ChannelSchedule::query()
+                ->where('channel_id', $channel->id)
+                ->whereDate('date', '2026-12-06')
+                ->where('start_time', '20:00:00')
+                ->value('custom_title')
+        );
+        $this->assertTrue(
+            ChannelSchedule::query()
+                ->where('channel_id', $channel->id)
+                ->whereDate('date', '2026-12-06')
+                ->where('start_time', '21:00:00')
+                ->exists()
+        );
+
+        // Verify up_next includes UTC ISO timestamps for consistent local conversion
+        $liveState = $this->service->getLiveState($channel);
+        $this->assertNotEmpty($liveState['up_next'][0]['start_time_utc'] ?? null);
+        $this->assertNotEmpty($liveState['up_next'][0]['end_time_utc'] ?? null);
     }
 }

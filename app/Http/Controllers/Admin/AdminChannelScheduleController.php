@@ -120,7 +120,12 @@ class AdminChannelScheduleController extends Controller
 
         $channel->update($data);
 
-        return back()->with('success', __('Channel updated successfully.'));
+        return back()->with([
+            'success' => __('Channel updated successfully.'),
+            'type' => 'success',
+            'title' => __('Channel Saved'),
+            'message' => __('Channel settings updated successfully.'),
+        ]);
     }
 
     /**
@@ -189,7 +194,12 @@ class AdminChannelScheduleController extends Controller
 
         $this->fastScheduleService->generateHourlyAdPods($schedule);
 
-        return back()->with('success', __('Schedule slot saved with 40/20 commercial pods.'));
+        return back()->with([
+            'success' => __('Schedule slot saved with 40/20 commercial pods.'),
+            'type' => 'success',
+            'title' => __('Schedule Slot Saved'),
+            'message' => __('Hour slot and 40/20 commercial pods updated.'),
+        ]);
     }
 
     /**
@@ -199,7 +209,12 @@ class AdminChannelScheduleController extends Controller
     {
         $schedule->delete();
 
-        return back()->with('success', __('Schedule slot deleted successfully.'));
+        return back()->with([
+            'success' => __('Schedule slot deleted successfully.'),
+            'type' => 'success',
+            'title' => __('Slot Removed'),
+            'message' => __('Broadcast hour slot removed.'),
+        ]);
     }
 
     /**
@@ -210,14 +225,21 @@ class AdminChannelScheduleController extends Controller
         $data = $request->validate([
             'date' => ['nullable', 'date'],
             'days' => ['nullable', 'integer', 'min:1', 'max:30'],
+            'only_empty' => ['nullable', 'boolean'],
         ]);
 
         $startDate = $this->normalizeDate($data['date'] ?? null);
         $days = (int) ($data['days'] ?? 7);
+        $onlyEmpty = (bool) ($data['only_empty'] ?? false);
 
-        $this->fastScheduleService->generateSmartSchedule($channel, $startDate, $days);
+        $this->fastScheduleService->generateSmartSchedule($channel, $startDate, $days, $onlyEmpty);
 
-        return back()->with('success', __('Smart schedule generated successfully for :days day(s).', ['days' => $days]));
+        return back()->with([
+            'success' => __('Smart schedule generated successfully for :days day(s).', ['days' => $days]),
+            'type' => 'success',
+            'title' => __('Smart-Shuffle Complete'),
+            'message' => __('7-day 24/7 schedule updated with 40/20 commercial pods.'),
+        ]);
     }
 
     /**

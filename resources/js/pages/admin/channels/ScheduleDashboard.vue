@@ -363,6 +363,7 @@ function submitChannelSettings() {
 
 // ─── 1-Click Smart-Shuffle (7 Days) ───
 const showShuffleConfirmModal = ref<boolean>(false);
+const shuffleOnlyEmpty = ref<boolean>(true);
 const isShuffling = ref<boolean>(false);
 
 function confirmSmartShuffle() {
@@ -371,7 +372,11 @@ function confirmSmartShuffle() {
 
     router.post(
         `/admin/channels/${activeChannel.value.id}/smart-shuffle`,
-        { date: currentDate.value, start_date: currentDate.value },
+        {
+            date: currentDate.value,
+            start_date: currentDate.value,
+            only_empty: shuffleOnlyEmpty.value,
+        },
         {
             preserveScroll: true,
             onFinish: () => {
@@ -818,8 +823,12 @@ function confirmSmartShuffle() {
                     </div>
                     <div class="sched-modal-body">
                         <p class="confirm-copy">
-                            Auto-fill empty 24-hour broadcast slots for <strong>{{ activeChannel?.name }}</strong> across the next 7 days starting <strong>{{ currentDate }}</strong> using published catalog content?
+                            Populate 24-hour broadcast slots for <strong>{{ activeChannel?.name }}</strong> across the next 7 days starting <strong>{{ currentDate }}</strong> using published catalog content and 40/20 commercial pods.
                         </p>
+                        <label class="checkbox-field" style="margin-bottom: 1rem;">
+                            <input v-model="shuffleOnlyEmpty" type="checkbox" />
+                            <span>Fill empty slots only (preserve manually scheduled shows)</span>
+                        </label>
                         <div class="modal-footer-actions">
                             <button
                                 type="button"

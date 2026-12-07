@@ -1,1 +1,0 @@
-import{_ as e,b as o,e as n,P as s,J as r}from"./app-qXoZzALv.js";const a={};function c(t,l){return n(),o("button",r({type:"button",class:"btn action-button"},t.$attrs),[s(t.$slots,"default")],16)}const _=e(a,[["render",c]]);export{_ as A};

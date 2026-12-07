@@ -142,7 +142,7 @@ class FastScheduleService
     /**
      * Auto-populate 24 hourly slots per day for the given date range and channel.
      */
-    public function generateSmartSchedule(Channel $channel, string $startDate, int $days = 7): void
+    public function generateSmartSchedule(Channel $channel, string $startDate, int $days = 7, bool $onlyEmpty = false): void
     {
         $days = max(1, $days);
         $baseDate = Carbon::parse($startDate, 'UTC')->startOfDay();
@@ -152,11 +152,22 @@ class FastScheduleService
         $pool = $this->buildCandidatePool($channel);
         $activeCampaignIds = AdCampaign::active()->pluck('id')->all();
 
-        DB::transaction(function () use ($channel, $baseDate, $days, $startDateStr, $endDateStr, $pool, $activeCampaignIds): void {
-            ChannelSchedule::query()
-                ->where('channel_id', $channel->id)
-                ->whereBetween('date', [$startDateStr, $endDateStr])
-                ->delete();
+        DB::transaction(function () use ($channel, $baseDate, $days, $startDateStr, $endDateStr, $pool, $activeCampaignIds, $onlyEmpty): void {
+            $existingKeys = [];
+
+            if ($onlyEmpty) {
+                $existingKeys = ChannelSchedule::query()
+                    ->where('channel_id', $channel->id)
+                    ->whereBetween('date', [$startDateStr, $endDateStr])
+                    ->get(['date', 'start_time'])
+                    ->mapWithKeys(fn (ChannelSchedule $s): array => ["{$s->date}|{$s->start_time}" => true])
+                    ->all();
+            } else {
+                ChannelSchedule::query()
+                    ->where('channel_id', $channel->id)
+                    ->whereBetween('date', [$startDateStr, $endDateStr])
+                    ->delete();
+            }
 
             $poolCount = count($pool);
             $poolIndex = $channel->order > 0 ? ($channel->order - 1) % max(1, $poolCount) : 0;
@@ -168,6 +179,11 @@ class FastScheduleService
 
                 for ($hour = 0; $hour < 24; $hour++) {
                     $startTime = sprintf('%02d:00:00', $hour);
+                    if ($onlyEmpty && isset($existingKeys["{$dateStr}|{$startTime}"])) {
+                        $activeMovieBridge = null;
+                        continue;
+                    }
+
                     $endTime = sprintf('%02d:00:00', ($hour + 1) % 24);
 
                     if ($poolCount === 0) {
@@ -264,9 +280,12 @@ class FastScheduleService
                 'end_time' => $nextSlot?->end_time ?? $nextHour->copy()->addHour()->format('H:00:00'),
                 'slot_start' => substr($nextStartTime, 0, 5),
                 'slot_end' => substr((string) ($nextSlot?->end_time ?? $nextHour->copy()->addHour()->format('H:00:00')), 0, 5),
+                'start_time_utc' => $nextHour->copy()->toIso8601String(),
+                'end_time_utc' => $nextHour->copy()->addHour()->toIso8601String(),
                 'program_type' => $nextMedia['program_type'],
                 'type' => $nextMedia['program_type'],
                 'title' => $nextMedia['title'],
+                'description' => $nextMedia['description'],
                 'poster_url' => $nextMedia['poster_url'],
                 'thumbnail_url' => $nextMedia['poster_url'],
                 'content_id' => $nextSlot?->content_id,

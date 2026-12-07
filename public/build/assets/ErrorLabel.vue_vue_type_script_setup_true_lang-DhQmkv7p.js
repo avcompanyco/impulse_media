@@ -1,0 +1,1 @@
+import{d as s,b as a,g as t,e as o,t as r}from"./app-CBI0nrUw.js";const n={key:0,class:"text-danger small"},_=s({__name:"ErrorLabel",props:{message:{}},setup(m){return(e,p)=>e.message?(o(),a("p",n,r(e.message),1)):t("",!0)}});export{_};

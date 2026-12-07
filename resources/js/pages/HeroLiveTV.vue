@@ -196,13 +196,13 @@ const formattedRemainingLabel = computed(() => {
 const nowPlayingCtaUrl = computed(() => {
     const np = nowPlaying.value;
     if (!np) return null;
+    if (!authUser.value) {
+        return np.watch_url || np.content_id || np.id ? '/register' : null;
+    }
     if (np.watch_url) return np.watch_url;
     const id = np.content_id || np.id;
     if (!id) return null;
     const type = (np.type || '').toLowerCase();
-    if (!authUser.value) {
-        return '/register';
-    }
     if (type.includes('serie')) return `/serie/${id}`;
     if (type.includes('short')) return `/short/${id}`;
     return `/movie/${id}`;

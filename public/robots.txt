@@ -1,2 +1,7 @@
+User-agent: Mediapartners-Google
+Allow: /
+
 User-agent: *
-Disallow:
+Allow: /
+
+Sitemap: https://impulsemedia.me/sitemap.xml

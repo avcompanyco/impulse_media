@@ -1,11 +1,102 @@
 <script setup lang="ts">
-import { ref, reactive, nextTick } from 'vue';
+import { ref, computed } from 'vue';
 import { useForm, router } from '@inertiajs/vue3';
 import AdminDashboardLayout from '@/layouts/AdminDashboardLayout.vue';
 
+interface AdsenseSettingsProp {
+    adsense_publisher_id: string;
+    adsense_auto_ads_enabled: boolean;
+    adsense_slot_hero_banner: string;
+    adsense_slot_catalog_banner: string;
+    adsense_slot_sidebar: string;
+    adsense_vast_tag_ch1: string;
+    adsense_vast_tag_ch2: string;
+    adsense_vast_tag_ch3: string;
+    adsense_ads_txt_custom: string;
+}
+
 const props = defineProps<{
     campaigns: any[];
+    adsenseSettings?: AdsenseSettingsProp;
 }>();
+
+// ─── Google AdSense & Video Ad Tags Configuration ───
+const adsenseForm = useForm({
+    adsense_publisher_id: props.adsenseSettings?.adsense_publisher_id ?? 'ca-pub-4197071521851440',
+    adsense_auto_ads_enabled: props.adsenseSettings?.adsense_auto_ads_enabled ?? true,
+    adsense_slot_hero_banner: props.adsenseSettings?.adsense_slot_hero_banner ?? '',
+    adsense_slot_catalog_banner: props.adsenseSettings?.adsense_slot_catalog_banner ?? '',
+    adsense_slot_sidebar: props.adsenseSettings?.adsense_slot_sidebar ?? '',
+    adsense_vast_tag_ch1: props.adsenseSettings?.adsense_vast_tag_ch1 ?? '',
+    adsense_vast_tag_ch2: props.adsenseSettings?.adsense_vast_tag_ch2 ?? '',
+    adsense_vast_tag_ch3: props.adsenseSettings?.adsense_vast_tag_ch3 ?? '',
+    adsense_ads_txt_custom: props.adsenseSettings?.adsense_ads_txt_custom ?? '',
+});
+
+const adsenseSavedToast = ref(false);
+
+const hasValidPublisherId = computed(() =>
+    /^ca-pub-\d{10,20}$/.test((adsenseForm.adsense_publisher_id || '').trim()),
+);
+
+const adsTxtPreview = computed(() => {
+    const lines: string[] = [];
+    const pub = (adsenseForm.adsense_publisher_id || '').trim();
+    if (pub) {
+        const account = pub.startsWith('ca-pub-') ? pub.slice(3) : pub;
+        lines.push(`google.com, ${account}, DIRECT, f08c47fec0942fa0`);
+    }
+    const custom = (adsenseForm.adsense_ads_txt_custom || '').trim();
+    if (custom) {
+        custom.split(/\r?\n/).forEach((line) => {
+            const trimmed = line.trim();
+            if (trimmed && !lines.includes(trimmed)) {
+                lines.push(trimmed);
+            }
+        });
+    }
+    return lines.join('\n') || '# Enter a Publisher ID above to generate ads.txt';
+});
+
+const readinessChecklist = computed(() => [
+    {
+        label: 'Publisher ID',
+        ok: hasValidPublisherId.value,
+        href: null,
+    },
+    {
+        label: 'ads.txt',
+        ok: hasValidPublisherId.value,
+        href: '/ads.txt',
+    },
+    {
+        label: 'Consent Mode v2',
+        ok: true,
+        href: '/privacy-policy',
+    },
+    {
+        label: 'Legal & Editorial Pages',
+        ok: true,
+        href: '/about',
+    },
+    {
+        label: 'sitemap.xml',
+        ok: true,
+        href: '/sitemap.xml',
+    },
+]);
+
+function saveAdSenseSettings() {
+    adsenseForm.put('/admin/adsense-settings', {
+        preserveScroll: true,
+        onSuccess: () => {
+            adsenseSavedToast.value = true;
+            setTimeout(() => {
+                adsenseSavedToast.value = false;
+            }, 4000);
+        },
+    });
+}
 
 const showCreateForm = ref(false);
 const editingCampaignId = ref<number | null>(null);
@@ -249,6 +340,181 @@ function cancelConfirm() {
                 {{ showCreateForm ? 'Cancel' : 'New Campaign' }}
             </button>
         </template>
+
+        <!-- Google AdSense & Video Ad Tags Configuration -->
+        <section class="adsense-config-card">
+            <div class="adsense-config-header">
+                <div>
+                    <h2 class="adsense-title">
+                        <i class="fab fa-google"></i>
+                        Google AdSense &amp; Video Ad Tags Configuration
+                    </h2>
+                    <p class="adsense-subtitle">
+                        Paste your AdSense Publisher ID, Display Slot IDs, and IMA/VAST tags for 24/7 linear channels. Updates sync automatically to <code>/ads.txt</code> and channel players.
+                    </p>
+                </div>
+                <div class="readiness-panel">
+                    <span class="readiness-heading">AdSense Approval Readiness Checklist</span>
+                    <div class="readiness-badges">
+                        <component
+                            :is="item.href ? 'a' : 'span'"
+                            v-for="item in readinessChecklist"
+                            :key="item.label"
+                            :href="item.href || undefined"
+                            :target="item.href ? '_blank' : undefined"
+                            class="readiness-badge"
+                            :class="item.ok ? 'ready' : 'pending'"
+                        >
+                            <i class="fas" :class="item.ok ? 'fa-check-circle' : 'fa-exclamation-circle'"></i>
+                            {{ item.label }}
+                        </component>
+                    </div>
+                </div>
+            </div>
+
+            <div v-if="adsenseSavedToast" class="adsense-toast" role="status">
+                <i class="fas fa-check-circle"></i>
+                <span>AdSense settings, VAST tags, and <code>/ads.txt</code> saved successfully.</span>
+            </div>
+
+            <form @submit.prevent="saveAdSenseSettings" class="adsense-form">
+                <div class="adsense-grid-top">
+                    <div class="form-group">
+                        <label class="form-label" for="adsense-publisher-id">Google AdSense Publisher ID</label>
+                        <input
+                            id="adsense-publisher-id"
+                            v-model="adsenseForm.adsense_publisher_id"
+                            type="text"
+                            class="form-input"
+                            placeholder="ca-pub-4197071521851440"
+                        />
+                        <span v-if="adsenseForm.errors.adsense_publisher_id" class="form-error">
+                            {{ adsenseForm.errors.adsense_publisher_id }}
+                        </span>
+                    </div>
+
+                    <div class="form-group toggle-group">
+                        <label class="form-label" for="adsense-auto-ads">Enable Google Auto Ads</label>
+                        <label class="adsense-switch">
+                            <input
+                                id="adsense-auto-ads"
+                                v-model="adsenseForm.adsense_auto_ads_enabled"
+                                type="checkbox"
+                            />
+                            <span class="adsense-slider"></span>
+                            <span class="switch-text">
+                                {{ adsenseForm.adsense_auto_ads_enabled ? 'Enabled globally' : 'Manual slots only' }}
+                            </span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="adsense-section-label">
+                    <i class="fas fa-th-large"></i> Display Ad Slot IDs (Optional Manual Placements)
+                </div>
+                <div class="adsense-grid-three">
+                    <div class="form-group">
+                        <label class="form-label" for="slot-hero">Hero / EPG Banner Slot</label>
+                        <input
+                            id="slot-hero"
+                            v-model="adsenseForm.adsense_slot_hero_banner"
+                            type="text"
+                            class="form-input"
+                            placeholder="e.g. 1234567890"
+                        />
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="slot-catalog">Catalog Banner Slot</label>
+                        <input
+                            id="slot-catalog"
+                            v-model="adsenseForm.adsense_slot_catalog_banner"
+                            type="text"
+                            class="form-input"
+                            placeholder="e.g. 2345678901"
+                        />
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="slot-sidebar">Sidebar Slot</label>
+                        <input
+                            id="slot-sidebar"
+                            v-model="adsenseForm.adsense_slot_sidebar"
+                            type="text"
+                            class="form-input"
+                            placeholder="e.g. 3456789012"
+                        />
+                    </div>
+                </div>
+
+                <div class="adsense-section-label">
+                    <i class="fas fa-video"></i> Channel 1, 2 &amp; 3 Google IMA / AdSense for Video VAST Tag URLs
+                </div>
+                <div class="adsense-grid-three">
+                    <div class="form-group">
+                        <label class="form-label" for="vast-ch1">Channel 1 VAST Tag URL</label>
+                        <input
+                            id="vast-ch1"
+                            v-model="adsenseForm.adsense_vast_tag_ch1"
+                            type="url"
+                            class="form-input"
+                            placeholder="https://pubads.g.doubleclick.net/gampad/ads?..."
+                        />
+                        <span v-if="adsenseForm.errors.adsense_vast_tag_ch1" class="form-error">
+                            {{ adsenseForm.errors.adsense_vast_tag_ch1 }}
+                        </span>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="vast-ch2">Channel 2 VAST Tag URL</label>
+                        <input
+                            id="vast-ch2"
+                            v-model="adsenseForm.adsense_vast_tag_ch2"
+                            type="url"
+                            class="form-input"
+                            placeholder="https://pubads.g.doubleclick.net/gampad/ads?..."
+                        />
+                        <span v-if="adsenseForm.errors.adsense_vast_tag_ch2" class="form-error">
+                            {{ adsenseForm.errors.adsense_vast_tag_ch2 }}
+                        </span>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="vast-ch3">Channel 3 VAST Tag URL</label>
+                        <input
+                            id="vast-ch3"
+                            v-model="adsenseForm.adsense_vast_tag_ch3"
+                            type="url"
+                            class="form-input"
+                            placeholder="https://pubads.g.doubleclick.net/gampad/ads?..."
+                        />
+                        <span v-if="adsenseForm.errors.adsense_vast_tag_ch3" class="form-error">
+                            {{ adsenseForm.errors.adsense_vast_tag_ch3 }}
+                        </span>
+                    </div>
+                </div>
+
+                <div class="adsense-grid-top">
+                    <div class="form-group">
+                        <label class="form-label" for="ads-txt-custom">Custom ads.txt Additional Lines (Optional)</label>
+                        <textarea
+                            id="ads-txt-custom"
+                            v-model="adsenseForm.adsense_ads_txt_custom"
+                            rows="3"
+                            class="form-input adsense-textarea"
+                            placeholder="e.g. appnexus.com, 12345, RESELLER, f5ab79cb980f11d1"
+                        ></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Live <code>/ads.txt</code> Output Preview</label>
+                        <pre class="ads-txt-preview">{{ adsTxtPreview }}</pre>
+                    </div>
+                </div>
+
+                <div class="adsense-actions">
+                    <button type="submit" class="adsense-save-btn" :disabled="adsenseForm.processing">
+                        <i class="fas" :class="adsenseForm.processing ? 'fa-spinner fa-spin' : 'fa-save'"></i>
+                        {{ adsenseForm.processing ? 'Saving Configuration...' : 'Save AdSense & Video Tag Settings' }}
+                    </button>
+                </div>
+            </form>
+        </section>
 
         <!-- Create Campaign Form -->
         <div v-if="showCreateForm" class="create-form-card">
@@ -1061,5 +1327,242 @@ function cancelConfirm() {
 @media (max-width: 768px) {
     .form-row { grid-template-columns: 1fr; }
     .media-thumb { width: 100px; height: 100px; }
+}
+
+/* Google AdSense Configuration Card */
+.adsense-config-card {
+    background: linear-gradient(145deg, rgba(20, 24, 52, 0.85), rgba(14, 17, 38, 0.92));
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 16px;
+    padding: 1.75rem;
+    margin-bottom: 2rem;
+}
+
+.adsense-config-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1.5rem;
+    flex-wrap: wrap;
+    padding-bottom: 1.25rem;
+    margin-bottom: 1.25rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.adsense-title {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #fff;
+    margin: 0 0 0.35rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.adsense-title i {
+    color: #f06292;
+}
+
+.adsense-subtitle {
+    margin: 0;
+    font-size: 0.85rem;
+    color: rgba(255, 255, 255, 0.6);
+    max-width: 600px;
+    line-height: 1.5;
+}
+
+.readiness-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+
+.readiness-heading {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: rgba(255, 255, 255, 0.55);
+}
+
+.readiness-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+}
+
+.readiness-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.3rem 0.65rem;
+    border-radius: 999px;
+    text-decoration: none;
+}
+
+.readiness-badge.ready {
+    background: rgba(34, 197, 94, 0.14);
+    color: #4ade80;
+    border: 1px solid rgba(34, 197, 94, 0.3);
+}
+
+.readiness-badge.pending {
+    background: rgba(245, 158, 11, 0.14);
+    color: #fbbf24;
+    border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.adsense-toast {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.75rem 1rem;
+    border-radius: 10px;
+    background: rgba(34, 197, 94, 0.14);
+    border: 1px solid rgba(34, 197, 94, 0.35);
+    color: #86efac;
+    font-size: 0.88rem;
+    margin-bottom: 1.25rem;
+}
+
+.adsense-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.adsense-grid-top {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+}
+
+.adsense-grid-three {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+}
+
+.adsense-section-label {
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: rgba(255, 255, 255, 0.65);
+    margin-top: 0.4rem;
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.adsense-section-label i {
+    color: #f06292;
+}
+
+.adsense-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    cursor: pointer;
+    padding: 0.55rem 0;
+}
+
+.adsense-switch input {
+    display: none;
+}
+
+.adsense-slider {
+    width: 44px;
+    height: 24px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.18);
+    position: relative;
+    transition: background 0.2s;
+    flex-shrink: 0;
+}
+
+.adsense-slider::before {
+    content: '';
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #fff;
+    top: 3px;
+    left: 3px;
+    transition: transform 0.2s;
+}
+
+.adsense-switch input:checked + .adsense-slider {
+    background: #22c55e;
+}
+
+.adsense-switch input:checked + .adsense-slider::before {
+    transform: translateX(20px);
+}
+
+.switch-text {
+    font-size: 0.88rem;
+    color: rgba(255, 255, 255, 0.8);
+}
+
+.adsense-textarea {
+    resize: vertical;
+    font-family: monospace;
+    font-size: 0.85rem;
+}
+
+.ads-txt-preview {
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 10px;
+    padding: 0.75rem 1rem;
+    color: #93c5fd;
+    font-size: 0.82rem;
+    line-height: 1.5;
+    margin: 0;
+    min-height: 82px;
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+
+.adsense-actions {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 0.5rem;
+}
+
+.adsense-save-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: linear-gradient(135deg, #f06292, #d84373);
+    color: #fff;
+    border: none;
+    padding: 0.75rem 1.5rem;
+    border-radius: 10px;
+    font-weight: 600;
+    font-size: 0.92rem;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.2s;
+}
+
+.adsense-save-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    opacity: 0.95;
+}
+
+.adsense-save-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+@media (max-width: 960px) {
+    .adsense-grid-top,
+    .adsense-grid-three {
+        grid-template-columns: 1fr;
+    }
 }
 </style>

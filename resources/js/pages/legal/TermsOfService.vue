@@ -7,7 +7,7 @@ import { Head, Link } from '@inertiajs/vue3';
     <div class="legal-page">
         <header class="legal-header">
             <Link href="/" class="logo-link">
-                <img src="/images/logo/impulse-logo.svg" alt="Impulse Media" class="legal-logo" />
+                <img src="/images/logo.png" alt="Impulse Media" class="legal-logo" />
             </Link>
             <nav class="legal-nav">
                 <Link href="/login" class="nav-link">Log In</Link>

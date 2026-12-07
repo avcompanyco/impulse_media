@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
+import PublicFooter from '@/components/PublicFooter.vue';
 </script>
 
 <template>
@@ -7,9 +8,11 @@ import { Head, Link } from '@inertiajs/vue3';
     <div class="legal-page">
         <header class="legal-header">
             <Link href="/" class="logo-link">
-                <img src="/images/logo/impulse-logo.svg" alt="Impulse Media" class="legal-logo" />
+                <img src="/images/logo.png" alt="Impulse Media" class="legal-logo" />
             </Link>
             <nav class="legal-nav">
+                <Link href="/about" class="nav-text-link">About</Link>
+                <Link href="/contact" class="nav-text-link">Contact</Link>
                 <Link href="/login" class="nav-link">Log In</Link>
                 <Link href="/register" class="nav-link nav-link-primary">Sign Up</Link>
             </nav>
@@ -17,7 +20,7 @@ import { Head, Link } from '@inertiajs/vue3';
 
         <main class="legal-content">
             <h1><i class="fas fa-shield-alt"></i> Privacy Policy</h1>
-            <p class="last-updated">Last updated: April 2, 2026</p>
+            <p class="last-updated">Last updated: December 6, 2026</p>
 
             <section>
                 <h2>1. Introduction</h2>
@@ -60,14 +63,19 @@ import { Head, Link } from '@inertiajs/vue3';
             </section>
 
             <section>
-                <h2>4. Cookies and Tracking Technologies</h2>
+                <h2>4. Cookies, Google AdSense, DoubleClick DART Cookie &amp; Consent Mode v2</h2>
                 <p>We use cookies and similar technologies for:</p>
                 <ul>
-                    <li><strong>Strictly Necessary Cookies:</strong> Essential for site functionality (authentication, security).</li>
-                    <li><strong>Analytics Cookies:</strong> Help us understand user behavior via Google Analytics.</li>
-                    <li><strong>Advertising Cookies:</strong> Used by Google Ads to serve relevant advertisements and measure campaign performance.</li>
+                    <li><strong>Strictly Necessary Cookies:</strong> Essential for site functionality (authentication, security, session state).</li>
+                    <li><strong>Analytics Cookies:</strong> Help us understand user behavior via Google Analytics when you grant consent.</li>
+                    <li><strong>Advertising Cookies (Google AdSense &amp; DoubleClick DART Cookie):</strong> Third-party vendors, including Google, use cookies (including the DoubleClick DART cookie) to serve ads based on your prior visits to <strong>impulsemedia.me</strong> and other websites across the Internet. Google's use of advertising cookies enables it and its partners to serve ads based on your visit to our platform and/or other sites on the Internet.</li>
                 </ul>
-                <p>You can manage your cookie preferences through our cookie consent banner or your browser settings.</p>
+                <p>
+                    Impulse Media implements <strong>Google Consent Mode v2</strong>. By default, <code>analytics_storage</code>, <code>ad_storage</code>, <code>ad_user_data</code>, and <code>ad_personalization</code> are set to <code>denied</code> until you actively choose your preferences in our Cookie Consent banner or via the <strong>Cookie Settings</strong> button in the footer.
+                </p>
+                <p>
+                    You may opt out of personalized advertising by visiting <a href="https://adssettings.google.com" target="_blank" rel="noopener">Google Ad Settings (adssettings.google.com)</a>. Alternatively, you can opt out of a third-party vendor's use of cookies for personalized advertising by visiting <a href="https://www.aboutads.info/choices/" target="_blank" rel="noopener">aboutads.info</a>.
+                </p>
             </section>
 
             <section>
@@ -75,9 +83,9 @@ import { Head, Link } from '@inertiajs/vue3';
                 <p>We integrate with the following third-party services:</p>
                 <ul>
                     <li><strong>Stripe:</strong> Payment processing. <a href="https://stripe.com/privacy" target="_blank" rel="noopener">Stripe Privacy Policy</a></li>
+                    <li><strong>Google AdSense &amp; Google IMA:</strong> Display and video advertising services. <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener">Google Advertising Privacy &amp; Terms</a></li>
                     <li><strong>Google Analytics:</strong> Website analytics. <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a></li>
-                    <li><strong>Google Ads:</strong> Advertising services. <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener">Google Ads Policy</a></li>
-                    <li><strong>Amazon Web Services (AWS):</strong> Cloud hosting and storage. <a href="https://aws.amazon.com/privacy/" target="_blank" rel="noopener">AWS Privacy Policy</a></li>
+                    <li><strong>Amazon Web Services (AWS):</strong> Cloud hosting and media storage. <a href="https://aws.amazon.com/privacy/" target="_blank" rel="noopener">AWS Privacy Policy</a></li>
                 </ul>
             </section>
 
@@ -130,13 +138,7 @@ import { Head, Link } from '@inertiajs/vue3';
             </section>
         </main>
 
-        <footer class="legal-footer">
-            <p>&copy; 2026 Impulse Media. All rights reserved.</p>
-            <div class="footer-links">
-                <Link href="/privacy-policy">Privacy Policy</Link>
-                <Link href="/terms-of-service">Terms of Service</Link>
-            </div>
-        </footer>
+        <PublicFooter />
     </div>
 </template>
 
@@ -162,7 +164,19 @@ import { Head, Link } from '@inertiajs/vue3';
 
 .legal-nav {
     display: flex;
+    align-items: center;
     gap: 12px;
+}
+
+.nav-text-link {
+    color: rgba(255, 255, 255, 0.72);
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.nav-text-link:hover {
+    color: #e84c72;
 }
 
 .nav-link {

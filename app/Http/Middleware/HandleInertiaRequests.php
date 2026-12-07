@@ -6,9 +6,11 @@ use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 use App\Models\Category;
+use App\Models\Setting;
 use App\Models\User;
 use App\Models\AdCampaign;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -100,6 +102,34 @@ class HandleInertiaRequests extends Middleware
             }
         }
 
+        $adsense = [
+            'publisher_id' => 'ca-pub-4197071521851440',
+            'auto_ads_enabled' => true,
+            'slot_hero_banner' => '',
+            'slot_catalog_banner' => '',
+            'slot_sidebar' => '',
+            'vast_tag_ch1' => '',
+            'vast_tag_ch2' => '',
+            'vast_tag_ch3' => '',
+        ];
+
+        try {
+            if (Schema::hasTable('settings')) {
+                $adsense = [
+                    'publisher_id' => (string) Setting::get('adsense_publisher_id', 'ca-pub-4197071521851440'),
+                    'auto_ads_enabled' => (bool) Setting::get('adsense_auto_ads_enabled', true),
+                    'slot_hero_banner' => (string) Setting::get('adsense_slot_hero_banner', ''),
+                    'slot_catalog_banner' => (string) Setting::get('adsense_slot_catalog_banner', ''),
+                    'slot_sidebar' => (string) Setting::get('adsense_slot_sidebar', ''),
+                    'vast_tag_ch1' => (string) Setting::get('adsense_vast_tag_ch1', ''),
+                    'vast_tag_ch2' => (string) Setting::get('adsense_vast_tag_ch2', ''),
+                    'vast_tag_ch3' => (string) Setting::get('adsense_vast_tag_ch3', ''),
+                ];
+            }
+        } catch (\Throwable $e) {
+            // Keep safe defaults if DB is unreachable or settings table does not exist yet
+        }
+
         return [
             ...parent::share($request),
             'name' => config('app.name'),
@@ -122,6 +152,7 @@ class HandleInertiaRequests extends Middleware
             'subscriptions' => $subscriptions,
             'show_ads' => $showAds,
             'ad_campaigns' => $adCampaigns,
+            'adsense' => $adsense,
         ];
     }
 }
